@@ -131,6 +131,9 @@ fieldset{border:0;padding:0;margin:0 0 12px;display:flex;gap:6px;flex-wrap:wrap}
 .hhelp p{margin:10px 0}.hhelp code,.modal code{background:var(--soft);border-radius:7px;padding:2px 7px;font-weight:700;font-size:13px}
 @media(max-width:860px){.kv{grid-template-columns:repeat(2,minmax(0,1fr))}.cyr{grid-template-columns:54px 1fr 80px}}
 .cleg span{white-space:nowrap}
+.cring{position:relative;width:min(100%,300px);aspect-ratio:1;margin:0 auto 8px}.cring svg{width:100%;height:100%}.cring>div{position:absolute;inset:18%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}.cring b{font-size:32px;line-height:1.1;letter-spacing:-.03em;margin:4px 0}.cring span,.cring small{color:var(--mut);font-size:13.5px}
+.crow{padding:11px 0;border-bottom:1px solid var(--line)}.crow:last-of-type{border:0}.crow>div:first-child{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;font-size:13.5px;margin-bottom:7px}.crow em{margin-left:auto;font-style:normal;color:var(--mut)}.crow em.up{color:#7a3f86}.crow em.dn{color:#3f6b22}
+.cdots{display:grid;gap:2px}.cdots i{aspect-ratio:1;border-radius:50%;max-width:16px;width:100%}.cdots .p{background:#e98f99}.cdots .f{background:#a9c98a}.cdots .w{background:#e4e8de}.cdots .more{box-shadow:inset 0 0 0 2px #1F3A12}.cdots .miss{border:1px dashed #9aa390}
 </style>
 </head>
 <body>
@@ -696,19 +699,28 @@ S.tasks.filter(t=>t.auto==='body'&&t.date===today()&&!t.done).forEach(t=>t.done=
 
 /* ---------- раздел «Цикл» ---------- */
 const CT={period:'Месячные',pred:'Прогноз месячных',fert:'Фертильные дни',ovu:'Овуляция'};
+function cycRing(m,s){const t=today(),ti=diff(m.last.start,t),N=Math.min(60,Math.max(m.L,ti+1)),r=124,dr=Math.min(10.5,2*Math.PI*r/N*.37),col={period:'#e98f99',pred:'#f6cdd1',fert:'#e3c4e9',ovu:'#b56fc0'};let o='',top='';
+for(let i=0;i<N;i++){const d=add(m.last.start,i),ty=m.type[d]||'',a=(i*360/N-90)*Math.PI/180,x=(150+r*Math.cos(a)).toFixed(1),y=(150+r*Math.sin(a)).toFixed(1),now=d===t,c=col[ty]||(now?'#1F3A12':d<t?'#b9c2b0':'#e4e8de'),tap=d<=t?`data-a="cDay" data-d="${d}" style="cursor:pointer"`:'';
+const g=`<g ${tap}><title>${esc(fmt(d))}${ty?', '+CT[ty]:''}</title><circle cx="${x}" cy="${y}" r="${(dr+(now?6:0)).toFixed(1)}" fill="${c}"${now?' stroke="#1F3A12" stroke-width="2.5"':''}/>${now?`<text x="${x}" y="${y}" dy=".35em" text-anchor="middle" font-size="13" font-weight="800" fill="${ty?'#1c2417':'#fff'}">${i+1}</text>`:''}</g>`;if(now)top=g;else o+=g}
+return `<div class="cring"><svg viewBox="0 0 300 300" role="img" aria-label="Круг цикла, ${ti+1}-й день">${o}${top}</svg><div><span>${esc(s.t1)}</span><b>${esc(s.t2)}</b><small>${esc(s.t3)}</small></div></div>`}
+function cycRows(m){const t=today(),all=m.cycles.filter(x=>x.start<=t),list=all.map((x,i)=>({...x,cur:i===all.length-1,n:i===all.length-1?diff(x.start,t)+1:x.len,prev:i?all[i-1].len:null})).slice(-6).reverse();
+const mx=Math.max(m.L,...list.map(x=>Math.max(x.n,x.prev||0))),days=n=>pl(n,'день','дня','дней');
+return list.map(x=>{const goal=x.cur?Math.max(x.n,x.prev||m.L):x.n,len=Math.max(goal,x.prev||0),k=x.prev?x.n-x.prev:0;
+let dots='';for(let i=0;i<len;i++){const c=i<x.plen&&i<x.n?'p':i<x.n?'f':x.cur&&i<goal?'w':'miss';dots+=`<i class="${c}${x.prev&&i>=x.prev&&i<x.n?' more':''}"></i>`}
+const note=!x.prev?'не с чем сравнить':x.cur?(k<0?`до длины прошлого ещё ${days(-k)}`:k>0?`уже на ${days(k)} дольше прошлого`:'сравнялся с прошлым'):k>0?`на ${days(k)} дольше прошлого`:k<0?`на ${days(-k)} короче прошлого`:'как прошлый';
+return `<div class="crow"><div><b>${x.cur?'Текущий':esc(fmtS(x.start))}</b><span>${x.cur?x.n+'-й день':days(x.n)}</span><em class="${k>0?'up':k<0&&!x.cur?'dn':''}">${note}</em></div><div class="cdots" style="grid-template-columns:repeat(${mx},minmax(0,1fr))">${dots}</div></div>`}).join('')}
 function cyclePage(){const c=C(),m=cmodel(),t=today();
 if(!m||!m.groups.length)return `<section class="card">${hd('own','Цикл','','l')}<p>Отметь первый день последних месячных, и я посчитаю фазы, прогноз и фертильные дни. Эти же записи видны в приложении «Цикл» на всех устройствах.</p><div class="btns" style="margin-top:16px"><button class="btn" data-a="cStartAsk">Отметить начало месячных</button><button class="btn s" data-a="cSetup">Настроить</button></div></section>`;
 const s=cstatus(m),ph=phase(t),r=c.days[t]||{},b=mBase(U.cm),tags=[...(r.symptoms||[]),...(r.mood||[])];
-const left=`<section class="card">${hd('own','Сегодня',`<button class="btn s m" data-a="cDay" data-d="${t}">Отметить день</button>`,'l')}<div class="lab" style="margin-top:0">${esc(s.t1)}</div><div class="big">${esc(s.t2)}</div><p class="mut">${esc(s.t3)}${ph&&!ph.late?' · '+PH[ph.i].e+' '+PH[ph.i].n:''} · шанс беременности ${s.ch}</p>
+const left=`<section class="card">${hd('own','Сегодня',`<button class="btn s m" data-a="cDay" data-d="${t}">Отметить день</button>`,'l')}${cycRing(m,s)}<p class="mut" style="text-align:center">${ph&&!ph.late?PH[ph.i].e+' '+PH[ph.i].n+' · ':''}шанс беременности ${s.ch}</p>
 <div class="chips" style="margin-top:14px">${s.inP?'<button class="btn s m" data-a="cEnd">Месячные закончились</button>':'<button class="btn m" data-a="cStart">Месячные начались сегодня</button>'}</div>
 ${tags.length?`<div class="lab">Отмечено сегодня</div><div class="chips">${tags.map(x=>`<span class="chip l">${esc(x)}</span>`).join('')}</div>`:''}
 ${ph&&!ph.late?`<div class="note"><b>Что есть:</b> ${PH[ph.i].eat}</div><div class="note" style="background:var(--lilS)"><b>Как тренироваться:</b> ${PH[ph.i].go}</div>`:''}
 <p class="mut" style="margin-top:14px">Расчёт примерный: это не медицинская консультация и не способ контрацепции.</p></section>`;
 const right=`<section class="card"><div class="hd">${arrows('cm',MN[b.getMonth()]+' '+b.getFullYear())}<span class="sp"></span><button class="btn s m" data-a="cSetup">Настроить</button></div><div class="cal cyc">${calGrid(b,(dd,i)=>{const ty=m.type[dd]||'',lg=c.days[dd]&&Object.keys(c.days[dd]).some(k=>k!=='period');return `<div class="d ${ty?'t-'+ty:''} ${dd===t?'now':''}"><button data-a="cDay" data-d="${dd}" ${dd>t?'disabled':''} aria-label="${fmt(dd)}${ty?', '+CT[ty]:''}">${i}${lg?'<i></i>':''}</button></div>`})}</div>
 <div class="chips cleg" style="margin-top:14px"><span class="mut"><i class="dot" style="background:#f2b8bd"></i> месячные</span><span class="mut"><i class="dot pr"></i> прогноз</span><span class="mut"><i class="dot" style="background:#efdff3"></i> фертильные</span><span class="mut"><i class="dot" style="background:#c98fd3"></i> овуляция</span></div><p class="mut" style="margin-top:8px">Нажми на день, чтобы отметить месячные, самочувствие и настроение.</p></section>`;
-const cy=m.cycles.slice().reverse().slice(0,6),mx=Math.max(m.L,...cy.map(x=>x.len||diff(x.start,t)+1));
 const stats=`<section class="card wide">${hd('own','Статистика','','l')}<div class="kv"><div><b>${pl(m.L,'день','дня','дней')}</b><span>средний цикл</span></div><div><b>${pl(m.P,'день','дня','дней')}</b><span>месячные</span></div><div><b>${m.preds[0]?esc(fmt(m.preds[0].start)):'–'}</b><span>следующие месячные</span></div><div><b>${esc(fmt(s.ov>=t?s.ov:add(s.ov,m.L)))}</b><span>овуляция (расчёт)</span></div></div>
-<div class="lab">Последние циклы</div>${cy.map(x=>{const len=x.len||diff(x.start,t)+1;return `<div class="cyr"><span>${esc(fmtS(x.start))}</span><div><i class="p" style="width:${x.plen/mx*100}%"></i><i style="width:${(len-x.plen)/mx*100}%"></i></div><b>${x.len?pl(x.len,'день','дня','дней'):'идёт '+len+'-й'}</b></div>`}).join('')}</section>`;
+<div class="lab">Текущий и прошлые циклы · точка – это день</div>${cycRows(m)}<p class="mut" style="margin-top:10px">Розовые точки – месячные, с тёмной обводкой – дни сверх прошлого цикла, пунктирные – на сколько цикл короче прошлого.</p></section>`;
 return `<div class="grid">${left}${right}${stats}</div>`}
 
 function cMark(from){const m=cmodel(),P=m?m.P:(+C()?.settings?.periodLen||5);Cw(c=>{for(let i=0;i<P;i++){const d=add(from,i),r=c.days[d]||{};if(!isPer(r))c.days[d]={...r,period:'medium'}}});toast('Отмечено '+pl(P,'день','дня','дней')+': поправь в календаре, если нужно');render()}
